@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Detectify — Malware Scanner</title>
+    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Sora:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg:       #07101e;
+            --surface:  #0d1929;
+            --surface2: #111f35;
+            --border:   #1a2d47;
+            --blue:     #3b82f6;
+            --cyan:     #22d3ee;
+            --red:      #ef4444;
+            --green:    #22c55e;
+            --yellow:   #f59e0b;
+            --text:     #dde6f0;
+            --muted:    #42607a;
+            --mono:     'Share Tech Mono', monospace;
+            --sans:     'Sora', sans-serif;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: var(--sans);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 32px 16px 56px;
+        }
+
+        /* moving dot grid */
+        body::before {
+            content: '';
+            position: fixed; inset: 0;
+            background-image: radial-gradient(circle, #1e3a5f28 1px, transparent 1px);
+            background-size: 30px 30px;
+            pointer-events: none;
+            animation: gridMove 80s linear infinite;
+            z-index: 0;
+        }
+        @keyframes gridMove { to { background-position: 300px 300px; } }
+
+        /* blue glow orb top-left */
+        body::after {
+            content: '';
+            position: fixed;
+            width: 700px; height: 700px;
+            background: radial-gradient(circle, #3b82f60d, transparent 70%);
+            top: -200px; left: -200px;
+            border-radius: 50%;
+            pointer-events: none;
+            animation: orbFloat 14s ease-in-out infinite alternate;
+        }
+        @keyframes orbFloat { to { transform: translate(100px, 60px); } }
+
+        /* ── Wrapper ── */
+        .wrap {
+            position: relative; z-index: 1;
+            width: 100%; max-width: 620px;
+            animation: pageIn .55s cubic-bezier(.16,1,.3,1) both;
+        }
+        @keyframes pageIn {
+            from { opacity: 0; transform: translateY(28px); }
+            to   { opacity: 1; transform: none; }
+        }
+
+        /* ── Top logo bar ── */
+        .topbar {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin-bottom: 28px;
+        }
+
+        .shield-icon {
+            width: 44px; height: 44px;
+            background: linear-gradient(135deg, #1e40af, #0891b2);
+            border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 0 24px #3b82f640;
+            flex-shrink: 0;
+        }
+        .shield-icon svg { width: 24px; height: 24px; fill: #fff; }
+
+        .site-name {
+            font-family: var(--mono);
+            font-size: 1.4rem;
+            letter-spacing: 4px;
+            color: var(--text);
+        }
+
+        .site-sub {
+            font-size: 0.7rem;
+            color: var(--muted);
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+        }
+
+        /* ── Card ── */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 28px;
+            box-shadow: 0 0 50px #00000050, inset 0 0 0 1px #ffffff05;
+            margin-bottom: 16px;
+        }
+
+        /* ── Drop zone ── */
+        .drop-zone {
+            border: 1.5px dashed var(--border);
+            border-radius: 10px;
+            padding: 34px 20px;
+            text-align: center;
+            cursor: pointer;
+            background: var(--surface2);
+            position: relative;
+            display: block;
+            transition: border-color .2s, background .2s, box-shadow .2s;
+        }
+        .drop-zone:hover, .drop-zone.drag-over {
+            border-color: var(--blue);
+            background: #12213a;
+            box-shadow: 0 0 18px #3b82f618;
+        }
+        .drop-zone input[type="file"] {
+            position: absolute; inset: 0;
+            opacity: 0; cursor: pointer; width: 100%;
+        }
+        .drop-icon {
+            width: 40px; height: 40px;
+            margin: 0 auto 12px;
+            color: var(--muted);
+            transition: color .2s;
+        }
+        .drop-zone:hover .drop-icon { color: var(--blue); }
+        .drop-text {
+            font-size: 0.85rem; color: var(--muted); line-height: 1.7;
+        }
+        .drop-text strong { color: var(--blue); }
+        .drop-text small  { font-size: 0.72rem; }
+
+        .file-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 12px;
+            background: #0d2040;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 5px 12px;
+            font-family: var(--mono);
+            font-size: 0.74rem;
+            color: var(--cyan);
+            min-height: 28px;
+        }
+
+        /* ── Scan button ── */
+        .btn-scan {
+            margin-top: 18px;
+            width: 100%;
+            padding: 13px;
+            background: linear-gradient(90deg, #1d4ed8, #2563eb);
+            color: #fff;
+            border: none;
+            border-radius: 9px;
+            font-family: var(--mono);
+            font-size: 0.9rem;
+            letter-spacing: 2.5px;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            transition: box-shadow .25s, transform .15s;
+        }
+        .btn-scan:hover { box-shadow: 0 0 22px #3b82f648; transform: translateY(-1px); }
+        .btn-scan:active { transform: none; }
+
+        /* shimmer */
+        .btn-scan::before {
+            content: '';
+            position: absolute; inset: 0;
+            background: linear-gradient(90deg, transparent, #ffffff18, transparent);
+            transform: translateX(-100%);
+            transition: transform .5s;
+        }
+        .btn-scan:hover::before { transform: translateX(100%); }
+
+        /* loading scan bar */
+        .btn-scan.loading { pointer-events: none; opacity: .85; }
+        .btn-scan.loading::after {
+            content: '';
+            position: absolute; bottom: 0; left: 0;
+            height: 3px;
+            background: var(--cyan);
+            animation: scanBar 1.6s ease-in-out infinite;
+        }
+        @keyframes scanBar {
+            0%   { left: 0;    width: 0;    }
+            50%  { left: 0;    width: 100%; }
+            100% { left: 100%; width: 0;    }
+        }
+
+        
+
+        .result-wrap {
+            margin-top: 24px;
+            animation: fadeUp .45s ease both;
+        }
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(14px); }
+            to   { opacity: 1; transform: none; }
+        }
+
+        /* Verdict banner */
+        .verdict {
+            display: flex; align-items: center; gap: 16px;
+            padding: 18px 22px;
+            border-radius: 10px;
+            border: 1px solid;
+            margin-bottom: 22px;
+        }
+        .verdict.malware { background: #ef444410; border-color: #ef444440; }
+        .verdict.clean   { background: #22c55e10; border-color: #22c55e40; }
+
+        .verdict-icon { font-size: 2rem; flex-shrink: 0; }
+
+        .verdict-title {
+            font-family: var(--mono);
+            font-size: 1.05rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+        .verdict.malware .verdict-title { color: var(--red); }
+        .verdict.clean   .verdict-title { color: var(--green); }
+
+        .verdict-meta {
+            font-size: 0.72rem; color: var(--muted);
+            font-family: var(--mono); margin-top: 3px;
+        }
+
+        .scan-badge {
+            margin-left: auto;
+            font-family: var(--mono);
+            font-size: 0.62rem;
+            color: var(--muted);
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            padding: 4px 10px;
+            border-radius: 5px;
+            white-space: nowrap;
+        }
+
+        /* ── 3-col metrics ── */
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 14px;
+            margin-bottom: 22px;
+        }
+
+        .m-card {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 16px 12px;
+            text-align: center;
+        }
+
+        .m-lbl {
+            font-size: 0.62rem;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            color: var(--muted);
+            margin-bottom: 10px;
+        }
+
+        /* circular gauge */
+        .gauge { position: relative; width: 76px; height: 76px; margin: 0 auto 6px; }
+        .gauge svg { transform: rotate(-90deg); }
+        .gauge-num {
+            position: absolute; inset: 0;
+            display: flex; align-items: center; justify-content: center;
+            font-family: var(--mono); font-size: 1.05rem; font-weight: 700;
+        }
+
+        /* bar value */
+        .b-val {
+            font-family: var(--mono); font-size: 1.55rem; font-weight: 700;
+            line-height: 1; margin-bottom: 8px;
+        }
+        .b-val sup { font-size: 0.85rem; }
+
+        .bar-track { height: 7px; background: var(--border); border-radius: 99px; overflow: hidden; }
+        .bar-fill  { height: 100%; border-radius: 99px; transition: width 1.3s cubic-bezier(.4,0,.2,1); }
+
+        .m-hint { font-family: var(--mono); font-size: 0.62rem; color: var(--muted); margin-top: 6px; }
+
+        /* ── Panel ── */
+        .panel {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 14px;
+        }
+
+        .panel-hdr {
+            display: flex; align-items: center; gap: 8px;
+            padding: 10px 16px;
+            border-bottom: 1px solid var(--border);
+            background: var(--surface);
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            letter-spacing: 1.3px;
+            color: var(--muted);
+        }
+        .panel-hdr .icon { color: var(--blue); }
+        .panel-hdr .count {
+            margin-left: auto;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            padding: 1px 8px;
+            border-radius: 99px;
+            font-size: 0.68rem;
+        }
+
+        /* flag rows */
+        .flag-row {
+            display: flex; align-items: flex-start; gap: 12px;
+            padding: 11px 16px;
+            border-bottom: 1px solid var(--border);
+            transition: background .15s;
+        }
+        .flag-row:last-child { border-bottom: none; }
+        .flag-row:hover { background: #0d1f35; }
+
+        .f-dot {
+            width: 9px; height: 9px; border-radius: 50%;
+            flex-shrink: 0; margin-top: 5px;
+        }
+        .dot-high   { background: var(--red);    box-shadow: 0 0 6px var(--red); }
+        .dot-medium { background: var(--yellow); box-shadow: 0 0 6px var(--yellow); }
+        .dot-low    { background: var(--blue);   box-shadow: 0 0 4px var(--blue); }
+
+        .f-name {
+            font-family: var(--mono); font-size: 0.78rem;
+            color: var(--cyan); margin-bottom: 2px;
+        }
+        .f-desc { font-size: 0.74rem; color: var(--muted); line-height: 1.45; }
+        .f-meta {
+            font-family: var(--mono); font-size: 0.68rem;
+            color: var(--text); margin-top: 3px;
+        }
+        .f-meta span { color: var(--muted); }
+
+        .f-badge {
+            margin-left: auto; flex-shrink: 0;
+            font-family: var(--mono); font-size: 0.62rem;
+            padding: 2px 8px; border-radius: 4px; border: 1px solid;
+        }
+        .badge-high   { color: var(--red);    border-color: #ef444455; background: #ef444412; }
+        .badge-medium { color: var(--yellow); border-color: #f59e0b55; background: #f59e0b12; }
+        .badge-low    { color: var(--blue);   border-color: #3b82f655; background: #3b82f612; }
+
+        /* clean-flags placeholder */
+        .no-flags {
+            padding: 20px 16px; text-align: center;
+            font-size: 0.8rem; color: var(--muted);
+        }
+        .no-flags .tick { font-size: 1.6rem; display: block; margin-bottom: 6px; color: var(--green); }
+
+        /* ── Feature table ── */
+        .feat-table {
+            width: 100%; border-collapse: collapse;
+            font-family: var(--mono); font-size: 0.73rem;
+        }
+        .feat-table tr { border-bottom: 1px solid var(--border); }
+        .feat-table tr:last-child { border-bottom: none; }
+        .feat-table tr:hover { background: #0d1f35; }
+        .feat-table td { padding: 8px 16px; }
+        .feat-table td:first-child { color: var(--muted); }
+        .feat-table td:last-child  { text-align: right; color: var(--text); }
+
+        /* collapsible toggle */
+        .toggle-btn {
+            width: 100%; background: none; border: none;
+            padding: 10px 16px;
+            font-family: var(--mono); font-size: 0.7rem;
+            letter-spacing: 1.2px; color: var(--muted);
+            cursor: pointer; text-align: center;
+            transition: color .2s;
+        }
+        .toggle-btn:hover { color: var(--blue); }
+        .feat-body { display: none; }
+        .feat-body.open { display: block; }
+
+        /* Error box */
+        .err-box {
+            background: #ef444412;
+            border: 1px solid #ef444440;
+            border-radius: 10px;
+            padding: 18px 20px;
+            font-family: var(--mono);
+            font-size: 0.8rem;
+            color: var(--red);
+        }
+
+        /* ── Again button ── */
+        .btn-again {
+            width: 100%; margin-top: 8px;
+            padding: 10px;
+            background: transparent;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-family: var(--mono); font-size: 0.72rem;
+            letter-spacing: 1.5px; color: var(--muted);
+            cursor: pointer;
+            transition: border-color .2s, color .2s;
+        }
+        .btn-again:hover { border-color: var(--blue); color: var(--blue); }
+
+        /* ── Footer ── */
+        .footer {
+            margin-top: 28px;
+            font-family: var(--mono); font-size: 0.63rem;
+            color: var(--muted); letter-spacing: 1px; text-align: center;
+        }
+
+        @media (max-width: 480px) {
+            .metrics { grid-template-columns: 1fr; }
+            .card { padding: 20px; }
+        }
+    </style>
+</head>
+
+<body>
+<div class="wrap">
+
+    <!-- ══ Logo bar ══ -->
+    <div class="topbar">
+        <div class="shield-icon">
+            <svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.25 3.75 10.15 9 11.25C17.25 21.15 21 16.25 21 11V5L12 1zm0 4l5 2.18V11c0 3.43-2.41 6.63-5 7.58-2.59-.95-5-4.15-5-7.58V7.18L12 5z"/></svg>
+        </div>
+        <div>
+            <div class="site-name">DETECTIFY</div>
+            <div class="site-sub">PE Malware Analysis Engine</div>
+        </div>
+    </div>
+
+    <!-- ══ Upload card ══ -->
+    <div class="card">
+        <form id="form" action="/analyze" method="POST" enctype="multipart/form-data">
+
+            <label class="drop-zone" id="dropZone">
+                <input type="file" name="file" id="fileInput">
+                <svg class="drop-icon" viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5
+                             M16.5 12 12 7.5m0 0L7.5 12M12 7.5V18"/>
+                </svg>
+                <div class="drop-text">
+                    <strong>Click to browse</strong> or drag &amp; drop your file<br>
+                    <small>EXE &nbsp;·&nbsp; DLL &nbsp;·&nbsp; SYS &nbsp;·&nbsp; BIN</small>
+                </div>
+            </label>
+
+            <div class="file-chip" id="fileChip"></div>
+
+            <button type="submit" class="btn-scan" id="scanBtn">▶ &nbsp; RUN SCAN</button>
+        </form>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════
+         RESULTS  (Jinja2 / Flask renders this server-side)
+         ══════════════════════════════════════════════════════ -->
+
+    {% if result %}
+
+        {% if result.type == "error" %}
+            <div class="err-box">⚠ Error analysing file: {{ result.message }}</div>
+
+        {% else %}
+
+            {% set prob  = result.malware_probability | float %}
+            {% set score = result.suspicious_score      | float %}
+            {% set conf  = result.model_confidence      | float %}
+            {% set flags = result.suspicious_flags %}
+            {% set is_mal = result.prediction == "Malware" %}
+
+            <div class="result-wrap">
+
+                <!-- ── Verdict ── -->
+                <div class="verdict {{ 'malware' if is_mal else 'clean' }}">
+                    <div class="verdict-icon">{{ '☣' if is_mal else '🛡' }}</div>
+                    <div>
+                        <div class="verdict-title">
+                            {{ 'MALWARE DETECTED' if is_mal else 'FILE IS CLEAN' }}
+                        </div>
+                        <div class="verdict-meta">{{ result.file_name }}</div>
+                    </div>
+                    <div class="scan-badge">ID {{ result.scan_id }}</div>
+                </div>
+
+                <!-- ── 3 Metric cards ── -->
+                <div class="metrics">
+
+                    <!-- Malware Probability (circular gauge) -->
+                    <div class="m-card">
+                        <div class="m-lbl">Malware Probability</div>
+                        {% set gc = '#ef4444' if prob >= 70 else ('#f59e0b' if prob >= 40 else '#22c55e') %}
+                        {% set r = 32 %}
+                        {% set circ = (2 * 3.14159 * r) | round(2) %}
+                        {% set offset = (circ * (1 - prob / 100)) | round(2) %}
+                        <div class="gauge">
+                            <svg width="76" height="76" viewBox="0 0 76 76">
+                                <circle cx="38" cy="38" r="{{ r }}" fill="none"
+                                        stroke="#1a2d47" stroke-width="7"/>
+                                <circle cx="38" cy="38" r="{{ r }}" fill="none"
+                                        stroke="{{ gc }}" stroke-width="7"
+                                        stroke-linecap="round"
+                                        stroke-dasharray="{{ circ }}"
+                                        stroke-dashoffset="{{ offset }}"/>
+                            </svg>
+                            <div class="gauge-num" style="color:{{ gc }}">{{ prob | int }}%</div>
+                        </div>
+                        <div class="m-hint">
+                            {{ 'HIGH RISK' if prob >= 70 else ('MODERATE' if prob >= 40 else 'LOW RISK') }}
+                        </div>
+                    </div>
+
+                    <!-- Suspicious Score (bar) -->
+                    <div class="m-card">
+                        <div class="m-lbl">Suspicious Score</div>
+                        {% set sc = '#ef4444' if score >= 60 else ('#f59e0b' if score >= 30 else '#22c55e') %}
+                        <div class="b-val" style="color:{{ sc }}">
+                            {{ score | int }}<sup style="color:var(--muted)">/100</sup>
+                        </div>
+                        <div class="bar-track">
+                            <div class="bar-fill"
+                                 style="width:{{ score }}%; background:{{ sc }}"></div>
+                        </div>
+                        <div class="m-hint">{{ flags | length }} FLAG(S) DETECTED</div>
+                    </div>
+
+                    <!-- Model Confidence -->
+                    <div class="m-card">
+                        <div class="m-lbl">Model Confidence</div>
+                        {% set cc = '#ef4444' if is_mal else '#22c55e' %}
+                        <div class="b-val" style="color:{{ cc }}">
+                            {{ conf | int }}<sup style="color:var(--muted)">%</sup>
+                        </div>
+                        <div class="m-hint">RANDOM FOREST</div>
+                        <div class="m-hint">100 TREES · 23 FEATURES</div>
+                    </div>
+
+                </div>
+
+                <!-- ── Suspicious Features (ALWAYS SHOWN) ── -->
+                <div class="panel">
+                    <div class="panel-hdr">
+                        <span class="icon">⚑</span>
+                        Detected Suspicious Features
+                        <span class="count">{{ flags | length }}</span>
+                    </div>
+
+                    {% if flags %}
+                        {% for flag in flags %}
+                            {% set imp = flag.importance | float %}
+                            {% set sev = 'high' if imp >= 10 else ('medium' if imp >= 5 else 'low') %}
+                            <div class="flag-row">
+                                <div class="f-dot dot-{{ sev }}"></div>
+                                <div style="flex:1; min-width:0">
+                                    <div class="f-name">{{ flag.feature }}</div>
+                                    <div class="f-desc">{{ flag.label }}</div>
+                                    {% if flag.detail %}
+                                    <div class="f-meta" style="color:var(--cyan);margin-top:2px">
+                                        ↳ {{ flag.detail }}
+                                    </div>
+                                    {% endif %}
+                                    <div class="f-meta">
+                                        <span>Model weight:</span> {{ flag.importance }}%
+                                    </div>
+                                </div>
+                                <div class="f-badge badge-{{ sev }}">
+                                    {{ 'HIGH' if sev == 'high' else ('MED' if sev == 'medium' else 'LOW') }}
+                                </div>
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="no-flags">
+                            <span class="tick">✓</span>
+                            No suspicious PE feature patterns detected.<br>
+                            All header values appear within normal ranges.
+                        </div>
+                    {% endif %}
+                </div>
+
+                <!-- ── All Extracted PE Features (ALWAYS SHOWN, collapsible) ── -->
+                {% if result.features %}
+                <div class="panel">
+                    <div class="panel-hdr">
+                        <span class="icon">≡</span>
+                        Extracted PE Features
+                        <span class="count">{{ result.features | length }}</span>
+                    </div>
+                    <button class="toggle-btn" onclick="toggleFeats(this)">
+                        ▼ &nbsp; SHOW ALL FEATURES
+                    </button>
+                    <div class="feat-body" id="featBody">
+                        <table class="feat-table">
+                            {% for k, v in result.features.items() %}
+                            <tr>
+                                <td>{{ k }}</td>
+                                <td>{{ v }}</td>
+                            </tr>
+                            {% endfor %}
+                        </table>
+                    </div>
+                </div>
+                {% endif %}
+
+                <button class="btn-again" onclick="location.href='/'">
+                    ↺ &nbsp; SCAN ANOTHER FILE
+                </button>
+
+            </div>
+        {% endif %}
+    {% endif %}
+
+
+</div>
+
+<script>
+    const fileInput = document.getElementById('fileInput');
+    const fileChip  = document.getElementById('fileChip');
+    const dropZone  = document.getElementById('dropZone');
+    const scanBtn   = document.getElementById('scanBtn');
+    const form      = document.getElementById('form');
+
+    fileInput.addEventListener('change', () => {
+        fileChip.textContent = fileInput.files.length
+            ? '▸ ' + fileInput.files[0].name
+            : '';
+    });
+
+    // Drag highlight
+    ['dragenter','dragover'].forEach(evt =>
+        dropZone.addEventListener(evt, e => { e.preventDefault(); dropZone.classList.add('drag-over'); }));
+    ['dragleave','drop'].forEach(evt =>
+        dropZone.addEventListener(evt, () => dropZone.classList.remove('drag-over')));
+
+    // Loading state
+    form.addEventListener('submit', () => {
+        if (!fileInput.files.length) return;
+        scanBtn.classList.add('loading');
+        scanBtn.textContent = 'SCANNING...';
+    });
+
+    // Collapsible feature table
+    function toggleFeats(btn) {
+        const body = document.getElementById('featBody');
+        body.classList.toggle('open');
+        btn.textContent = body.classList.contains('open')
+            ? '▲  HIDE FEATURES'
+            : '▼  SHOW ALL FEATURES';
+    }
+</script>
+
+</body>
+</html>

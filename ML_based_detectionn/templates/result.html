@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Malware Analysis Result</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        :root {
+            --bg: #f0f4f8;
+            --card-bg: #ffffff;
+            --text: #1e293b;
+            --subtext: #64748b;
+            --border: #e2e8f0;
+            --safe-color: #16a34a;
+            --safe-bg: #f0fdf4;
+            --safe-border: #bbf7d0;
+            --danger-color: #dc2626;
+            --danger-bg: #fff1f2;
+            --danger-border: #fecaca;
+            --warn-color: #d97706;
+            --warn-bg: #fffbeb;
+            --warn-border: #fde68a;
+        }
+
+        body.dark-mode {
+            --bg: #0f172a;
+            --card-bg: #1e293b;
+            --text: #f1f5f9;
+            --subtext: #94a3b8;
+            --border: #334155;
+            --safe-bg: #052e16;
+            --safe-border: #166534;
+            --danger-bg: #3b0000;
+            --danger-border: #991b1b;
+            --warn-bg: #1c1000;
+            --warn-border: #92400e;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        html, body {
+            height: 100%;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            transition: background 0.3s, color 0.3s;
+        }
+
+        .page-wrapper {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            padding: 30px 16px;
+        }
+
+        .container { max-width: 820px; margin: 0 auto; width: 100%; flex: 1; }
+
+        /* ── Top bar ── */
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 28px;
+        }
+        .topbar h1 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            letter-spacing: -0.3px;
+        }
+        .btn-dark-toggle {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            color: var(--text);
+            border-radius: 8px;
+            padding: 7px 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-dark-toggle:hover { opacity: 0.8; }
+
+        /* ── Verdict Banner ── */
+        .verdict-banner {
+            border-radius: 14px;
+            padding: 22px 26px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 24px;
+            border: 1.5px solid;
+        }
+        .verdict-banner.safe {
+            background: var(--safe-bg);
+            border-color: var(--safe-border);
+            color: var(--safe-color);
+        }
+        .verdict-banner.danger {
+            background: var(--danger-bg);
+            border-color: var(--danger-border);
+            color: var(--danger-color);
+        }
+        .verdict-banner.warning {
+            background: var(--warn-bg);
+            border-color: var(--warn-border);
+            color: var(--warn-color);
+        }
+        .verdict-icon { font-size: 2.2rem; flex-shrink: 0; }
+        .verdict-text h2 { font-size: 1.25rem; font-weight: 700; }
+        .verdict-text p { font-size: 0.9rem; margin-top: 2px; opacity: 0.85; }
+
+        /* ── Cards Grid ── */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        @media (max-width: 540px) { .metrics-grid { grid-template-columns: 1fr; } }
+
+        .metric-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px 22px;
+            transition: background 0.3s;
+        }
+        .metric-label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--subtext);
+            margin-bottom: 8px;
+        }
+        .metric-value {
+            font-size: 2rem;
+            font-weight: 700;
+            line-height: 1;
+        }
+        .metric-value.safe-val { color: var(--safe-color); }
+        .metric-value.danger-val { color: var(--danger-color); }
+        .metric-value.warn-val { color: var(--warn-color); }
+
+        /* ── Progress Bar ── */
+        .prob-bar-wrap {
+            margin-top: 10px;
+            background: var(--border);
+            border-radius: 99px;
+            height: 8px;
+            overflow: hidden;
+        }
+        .prob-bar-fill {
+            height: 100%;
+            border-radius: 99px;
+            transition: width 1s ease;
+        }
+        .prob-bar-fill.safe-fill { background: var(--safe-color); }
+        .prob-bar-fill.danger-fill { background: var(--danger-color); }
+        .prob-bar-fill.warn-fill { background: var(--warn-color); }
+
+        /* ── Score Gauge ── */
+        .score-ring-wrap {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-top: 8px;
+        }
+        .score-ring-label { font-size: 0.82rem; color: var(--subtext); }
+
+        /* ── Features Table ── */
+        .features-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 24px;
+            transition: background 0.3s;
+        }
+        .features-header {
+            padding: 16px 22px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .features-header h5 {
+            font-size: 0.95rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .features-table { width: 100%; border-collapse: collapse; }
+        .features-table th {
+            background: var(--bg);
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--subtext);
+            padding: 10px 18px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+        .features-table td {
+            padding: 11px 18px;
+            font-size: 0.875rem;
+            border-bottom: 1px solid var(--border);
+            vertical-align: middle;
+        }
+        .features-table tr:last-child td { border-bottom: none; }
+        .features-table tr:hover td { background: var(--bg); }
+
+        .flag-badge {
+            display: inline-block;
+            padding: 2px 9px;
+            border-radius: 99px;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
+        .flag-high { background: #fecaca; color: #991b1b; }
+        .flag-medium { background: #fde68a; color: #92400e; }
+        .flag-low { background: #d1fae5; color: #065f46; }
+
+        body.dark-mode .flag-high { background: #7f1d1d; color: #fca5a5; }
+        body.dark-mode .flag-medium { background: #451a03; color: #fcd34d; }
+        body.dark-mode .flag-low { background: #022c22; color: #6ee7b7; }
+
+        /* ── Buttons ── */
+        .btn-analyze {
+            background: linear-gradient(135deg, #1d8cf8, #3358f4);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            padding: 12px 28px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: opacity 0.2s, transform 0.15s;
+        }
+        .btn-analyze:hover { opacity: 0.9; transform: translateY(-1px); color: white; }
+
+        .footer {
+            text-align: center;
+            padding: 20px;
+            font-size: 0.82rem;
+            color: var(--subtext);
+        }
+    </style>
+</head>
+<body>
+<div class="page-wrapper">
+<div class="container">
+
+    <!-- Top Bar -->
+    <div class="topbar">
+        <h1><i class="fas fa-shield-alt" style="margin-right:8px; color:#3358f4;"></i>Analysis Result</h1>
+        <button id="toggleDarkMode" class="btn-dark-toggle">
+            <i class="fas fa-moon"></i>
+        </button>
+    </div>
+
+    {% if result %}
+
+    <!-- ── Verdict Banner ── -->
+    {% if result.type == "file" %}
+        {% if result.prediction == "Malware" %}
+        <div class="verdict-banner danger">
+            <div class="verdict-icon">⚠️</div>
+            <div class="verdict-text">
+                <h2>Malware Detected</h2>
+                <p>File: <strong>{{ result.file_name }}</strong> has been flagged as malicious.</p>
+            </div>
+        </div>
+        {% elif result.malware_probability is defined and result.malware_probability > 30 %}
+        <div class="verdict-banner warning">
+            <div class="verdict-icon">🔍</div>
+            <div class="verdict-text">
+                <h2>Suspicious File</h2>
+                <p>File: <strong>{{ result.file_name }}</strong> shows suspicious characteristics.</p>
+            </div>
+        </div>
+        {% else %}
+        <div class="verdict-banner safe">
+            <div class="verdict-icon">✅</div>
+            <div class="verdict-text">
+                <h2>File is Safe</h2>
+                <p>File: <strong>{{ result.file_name }}</strong> appears to be clean.</p>
+            </div>
+        </div>
+        {% endif %}
+
+    {% elif result.type == "virustotal" or result.type == "url" %}
+        {% if result.positives > 0 %}
+        <div class="verdict-banner danger">
+            <div class="verdict-icon">⚠️</div>
+            <div class="verdict-text">
+                <h2>Malware Detected</h2>
+                <p>{{ result.file_name if result.file_name else result.url }} flagged by {{ result.positives }}/{{ result.total }} scanners.</p>
+            </div>
+        </div>
+        {% else %}
+        <div class="verdict-banner safe">
+            <div class="verdict-icon">✅</div>
+            <div class="verdict-text">
+                <h2>No Threats Found</h2>
+                <p>{{ result.file_name if result.file_name else result.url }} passed all {{ result.total }} scanners.</p>
+            </div>
+        </div>
+        {% endif %}
+    {% endif %}
+
+    <!-- ── Metrics Grid ── -->
+    {% if result.malware_probability is defined %}
+    <div class="metrics-grid">
+
+        <!-- Malware Probability -->
+        <div class="metric-card">
+            <div class="metric-label">Malware Probability</div>
+            {% set prob = result.malware_probability %}
+            <div class="metric-value {% if prob >= 70 %}danger-val{% elif prob >= 30 %}warn-val{% else %}safe-val{% endif %}">
+                {{ prob }}%
+            </div>
+            <div class="prob-bar-wrap" style="margin-top:12px;">
+                <div class="prob-bar-fill {% if prob >= 70 %}danger-fill{% elif prob >= 30 %}warn-fill{% else %}safe-fill{% endif %}"
+                     style="width: 0%;" data-width="{{ prob }}%"></div>
+            </div>
+            <div style="font-size:0.78rem; color:var(--subtext); margin-top:6px;">
+                {% if prob >= 70 %}High risk — treat as malicious{% elif prob >= 30 %}Moderate risk — investigate further{% else %}Low risk — likely safe{% endif %}
+            </div>
+        </div>
+
+        <!-- Suspicious Score -->
+        <div class="metric-card">
+            <div class="metric-label">Suspicious Score</div>
+            {% set score = result.suspicious_score %}
+            <div class="metric-value {% if score >= 70 %}danger-val{% elif score >= 30 %}warn-val{% else %}safe-val{% endif %}">
+                {{ score }}<span style="font-size:1rem; font-weight:400;">/100</span>
+            </div>
+            <div class="prob-bar-wrap" style="margin-top:12px;">
+                <div class="prob-bar-fill {% if score >= 70 %}danger-fill{% elif score >= 30 %}warn-fill{% else %}safe-fill{% endif %}"
+                     style="width: 0%;" data-width="{{ score }}%"></div>
+            </div>
+            <div style="font-size:0.78rem; color:var(--subtext); margin-top:6px;">
+                {% if score >= 70 %}Highly suspicious PE structure{% elif score >= 30 %}Some anomalous characteristics{% else %}Normal PE characteristics{% endif %}
+            </div>
+        </div>
+
+    </div>
+    {% endif %}
+
+    <!-- ── Detected Features Table ── -->
+    {% if result.features %}
+    <div class="features-card">
+        <div class="features-header">
+            <h5><i class="fas fa-list-ul"></i> Detected PE Features</h5>
+            <span style="font-size:0.8rem; color:var(--subtext);">23 features extracted</span>
+        </div>
+        <div style="overflow-x:auto;">
+        <table class="features-table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Feature Name</th>
+                    <th>Value</th>
+                    <th>Risk Level</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% set suspicious_features = [
+                    'SectionMinEntropy', 'DllCharacteristics', 'Characteristics',
+                    'DirectoryEntryExport', 'TimeDateStamp', 'AddressOfEntryPoint'
+                ] %}
+                {% for key, value in result.features.items() %}
+                <tr>
+                    <td style="color:var(--subtext); font-size:0.78rem;">{{ loop.index }}</td>
+                    <td><code style="font-size:0.82rem; background:var(--bg); padding:2px 6px; border-radius:4px;">{{ key }}</code></td>
+                    <td style="font-family: monospace; font-size:0.85rem;">
+                        {% if value is none %}
+                            <span style="color:var(--subtext);">N/A</span>
+                        {% else %}
+                            {{ value | round(4) if value is float else value }}
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if key in suspicious_features %}
+                            {% if result.prediction == "Malware" %}
+                                <span class="flag-badge flag-high">High</span>
+                            {% else %}
+                                <span class="flag-badge flag-medium">Medium</span>
+                            {% endif %}
+                        {% else %}
+                            <span class="flag-badge flag-low">Normal</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- ── VirusTotal scores (if applicable) ── -->
+    {% if result.type == "virustotal" or result.type == "url" %}
+    <div class="metrics-grid" style="margin-bottom:24px;">
+        <div class="metric-card">
+            <div class="metric-label">Detections</div>
+            <div class="metric-value {% if result.positives > 0 %}danger-val{% else %}safe-val{% endif %}">
+                {{ result.positives }}
+            </div>
+            <div style="font-size:0.82rem; color:var(--subtext); margin-top:4px;">out of {{ result.total }} scanners</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">Clean Scanners</div>
+            <div class="metric-value safe-val">{{ result.total - result.positives }}</div>
+            <div class="prob-bar-wrap" style="margin-top:12px;">
+                <div class="prob-bar-fill safe-fill" style="width:0%;"
+                     data-width="{{ ((result.total - result.positives) / result.total * 100) | round(1) }}%"></div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% else %}
+    <div class="verdict-banner warning">
+        <div class="verdict-icon">❓</div>
+        <div class="verdict-text">
+            <h2>No Results Available</h2>
+            <p>Please go back and submit a file for analysis.</p>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- ── Back Button ── -->
+    <div style="text-align:center; margin-top: 8px;">
+        <a href="/" class="btn-analyze">
+            <i class="fas fa-arrow-left"></i> Analyze Another File
+        </a>
+    </div>
+
+</div>
+
+<!-- Footer -->
+<div class="footer">
+    <p>&copy; 2024 Malware Analysis Tool. All Rights Reserved by B &amp; L.</p>
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // Dark mode
+    const toggleBtn = document.getElementById('toggleDarkMode');
+    const body = document.body;
+
+    function applyTheme(dark) {
+        body.classList.toggle('dark-mode', dark);
+        toggleBtn.innerHTML = dark ? '<i class="fas fa-sun"></i>' : '<i class="fas fa-moon"></i>';
+    }
+
+    applyTheme(localStorage.getItem('theme') === 'dark');
+    toggleBtn.addEventListener('click', () => {
+        const isDark = body.classList.toggle('dark-mode');
+        localStorage.setItem('theme', isDark ? 'dark' : 'light');
+        toggleBtn.innerHTML = isDark ? '<i class="fas fa-sun"></i>' : '<i class="fas fa-moon"></i>';
+    });
+
+    // Animate progress bars on load
+    window.addEventListener('load', () => {
+        document.querySelectorAll('.prob-bar-fill').forEach(bar => {
+            const target = bar.dataset.width;
+            setTimeout(() => bar.style.width = target, 100);
+        });
+    });
+</script>
+</body>
+</html>
